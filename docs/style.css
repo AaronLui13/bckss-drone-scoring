@@ -542,15 +542,27 @@ body[data-audience="judge"] .result-table .button { min-height: 2.75rem; }
 .device-groups h3 { color: var(--ink); font-size: 1rem; }
 .device-links { list-style: none; padding: 0; margin: .45rem 0 0; }
 .device-links li {
-  display: grid;
-  grid-template-columns: minmax(5rem, 1fr) max-content max-content;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
   gap: .4rem;
   padding: .45rem 0;
   border-bottom: 1px solid var(--line);
 }
 .device-links strong { font-size: .92rem; }
+.device-link-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .device-links .button { min-height: 2.75rem; }
+#qr-title { margin-block-start: .4rem; }
+#qr-canvas {
+  display: block;
+  inline-size: min(100%, 21rem);
+  block-size: auto;
+  margin-inline: auto;
+  background: #fff;
+  image-rendering: pixelated;
+}
+#qr-guide { text-align: center; }
 
 dialog#result-dialog { inline-size: min(35rem, calc(100% - 1.2rem)); }
 #result-dialog .button, #result-dialog select, #result-dialog input[type="number"],

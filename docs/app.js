@@ -36,6 +36,7 @@ let previousDrawTeam;
 
 const byId = (id) => document.getElementById(id);
 const judgeRules = JSON.parse(byId("judge-rule-content").textContent);
+const qrDialog = byId("qr-dialog");
 const modeLabel = mode === "demo" ? "示範資料" : "正式比賽";
 function accessLink(linkRole, linkMode, key) {
   const url = new URL("./index.html", location.href);
@@ -146,7 +147,7 @@ function preparePage() {
   } else {
     byId("page-heading").textContent = "老師總控";
     byId("page-description").textContent = "派發三站連結、管理比賽設定同核對成績。";
-    byId("intro-actions").innerHTML = `<button class="button primary" id="show-access" type="button">派發網址</button>
+    byId("intro-actions").innerHTML = `<button class="button primary" id="show-access" type="button">派發網址／QR Code</button>
       ${mode === "demo" ? '<button class="button secondary" id="load-demo" type="button">載入示範成績</button>' : ""}`;
     byId("show-access").addEventListener("click", () => {
       const panel = byId("access-tools");
@@ -203,11 +204,48 @@ async function loadAccess(enabled) {
     renderDeviceLinks("demo");
     renderDeviceLinks("event");
     byId("event-links-section").hidden = !eventEnabled;
+    if (!eventEnabled && qrDialog.open && byId("qr-mode").dataset.mode === "event") qrDialog.close();
   } catch (error) {
     flash(error.message, "error", byId("event-state"));
   } finally {
     loadingAccess = false;
     toggle.disabled = !accessConfig;
+  }
+}
+
+async function showDeviceQr(address, title, dataset) {
+  try {
+    const { default: createQr } = await import("./vendor/qrcode-2.0.4.mjs");
+    if (qrDialog.open || byId("access-tools").hidden || (dataset === "event" && !accessConfig?.eventEnabled)) return;
+
+    const qr = createQr(0, "M");
+    qr.addData(address);
+    qr.make();
+
+    const canvas = byId("qr-canvas");
+    const modules = qr.getModuleCount();
+    const modulePixels = 8;
+    const quietModules = 4;
+    canvas.width = canvas.height = (modules + 2 * quietModules) * modulePixels;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = "#000";
+    for (let row = 0; row < modules; row++) {
+      for (let column = 0; column < modules; column++) {
+        if (qr.isDark(row, column)) {
+          context.fillRect((column + quietModules) * modulePixels, (row + quietModules) * modulePixels, modulePixels, modulePixels);
+        }
+      }
+    }
+    const badge = byId("qr-mode");
+    badge.dataset.mode = dataset;
+    badge.textContent = dataset === "event" ? "正式比賽" : "示範資料";
+    byId("qr-title").textContent = title;
+    canvas.setAttribute("aria-label", `${badge.textContent} · ${title} QR Code`);
+    qrDialog.showModal();
+  } catch {
+    flash("暫時未能顯示 QR Code。可以用「複製網址」。", "error", byId("link-feedback"));
   }
 }
 
@@ -222,6 +260,8 @@ function renderDeviceLinks(dataset) {
     const row = document.createElement("li");
     const label = document.createElement("strong");
     label.textContent = title;
+    const actions = document.createElement("div");
+    actions.className = "device-link-actions";
     const open = document.createElement("a");
     Object.assign(open, { className: "button secondary", textContent: "開啟", href: address, target: "_blank", rel: "noopener noreferrer" });
     open.setAttribute("aria-label", `開啟 ${title}`);
@@ -236,7 +276,12 @@ function renderDeviceLinks(dataset) {
         flash("長按「開啟」即可複製網址。", "warning", byId("link-feedback"));
       }
     });
-    row.append(label, open, copy);
+    const qr = document.createElement("button");
+    Object.assign(qr, { className: "button secondary", type: "button", textContent: "QR Code" });
+    qr.setAttribute("aria-label", `顯示 ${title} QR Code`);
+    qr.addEventListener("click", () => void showDeviceQr(address, title, dataset));
+    actions.append(open, copy, qr);
+    row.append(label, actions);
     target.append(row);
   }
 }
@@ -586,6 +631,7 @@ function setAccessVisible(enabled, showLogin = true) {
   byId("progress").hidden = !enabled || Boolean(judgeStation);
   byId("panel-title").closest(".panel").hidden = !enabled;
   if (!enabled) byId("judge-rules").hidden = true;
+  if (!enabled && qrDialog.open) qrDialog.close();
 }
 
 function showEventPaused(message) {

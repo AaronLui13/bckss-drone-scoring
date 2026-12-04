@@ -6,9 +6,9 @@
   <meta name="referrer" content="no-referrer">
   <title>正覺無人機挑戰賽 · 計分台</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=qr-1">
   <script src="./config.js" defer></script>
-  <script src="./app.js" defer></script>
+  <script src="./app.js?v=qr-1" defer></script>
 </head>
 <body>
   <header class="site-head">
@@ -65,7 +65,7 @@
       </form>
     </section>
     <details class="panel device-panel" id="access-tools" hidden>
-      <summary>派發三站及電視網址</summary>
+      <summary>派發三站及電視網址／QR Code</summary>
       <p class="notice" id="event-state" role="status" hidden></p>
       <button type="button" class="button primary" id="event-toggle" disabled>開啟正式比賽連線</button>
       <p class="feedback" id="link-feedback" role="status" hidden></p>
@@ -125,6 +125,17 @@
       </section>
     </div>
   </main>
+
+  <dialog id="qr-dialog" aria-labelledby="qr-title" aria-describedby="qr-guide">
+    <form method="dialog" class="dialog-form">
+      <div class="panel-heading">
+        <div><span class="mode-chip" id="qr-mode"></span><h2 id="qr-title"></h2></div>
+        <button type="submit" class="button quiet" autofocus>關閉</button>
+      </div>
+      <canvas id="qr-canvas" role="img"></canvas>
+      <p id="qr-guide">用 iPad 相機掃描，再點畫面上嘅連結。</p>
+    </form>
+  </dialog>
 
   <dialog id="result-dialog" aria-labelledby="result-title">
     <form id="result-form" class="dialog-form">
