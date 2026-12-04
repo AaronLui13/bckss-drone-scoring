@@ -8,7 +8,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css?v=qr-1">
   <script src="./config.js" defer></script>
-  <script src="./app.js?v=qr-1" defer></script>
+  <script src="./app.js?v=login-1" defer></script>
 </head>
 <body>
   <header class="site-head">
@@ -34,7 +34,7 @@
     <section class="page-intro">
       <div>
         <h1 id="page-heading">計分台</h1>
-        <p id="page-description">請開啟老師派發嘅專用網址，或者輸入連線碼。</p>
+        <p id="page-description">老師請用「老師總控」登入。裁判可以掃老師派發嘅 QR Code 開啟本站。</p>
       </div>
       <div class="intro-actions" id="intro-actions"></div>
     </section>
@@ -50,8 +50,9 @@
         <div class="access-choices">
           <label class="field"><span>畫面</span>
             <select name="role">
+              <option value="admin">老師總控</option>
               <option value="A">A 站穿越圈</option><option value="B">B 站氣流</option><option value="C">C 站火星補給</option>
-              <option value="TV">電視成績顯示</option><option value="admin">老師總控</option>
+              <option value="TV">電視成績顯示</option>
             </select>
           </label>
           <label class="field"><span>資料</span>

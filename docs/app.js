@@ -99,7 +99,7 @@ function flash(message, kind = "success", target = byId("feedback")) {
 
 function setupLogin() {
   const login = byId("login-form");
-  login.elements.role.value = requestedRole ? role : "A";
+  login.elements.role.value = role;
   login.elements.mode.value = mode;
   login.addEventListener("submit", event => {
     event.preventDefault();
@@ -683,7 +683,7 @@ async function refresh() {
       data = undefined;
       byId("results-table").replaceChildren();
       setAccessVisible(false);
-      flash(error.message || "連結已失效，請向老師攞最新網址。", "error", byId("network-notice"));
+      flash("無法開啟呢個畫面。請核對所選畫面、資料類別同連線碼。", "error", byId("network-notice"));
     } else {
       flash("暫時連接唔到計分台。請檢查網絡，畫面會自動重試。", "warning", byId("network-notice"));
     }
