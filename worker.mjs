@@ -8,9 +8,10 @@ const TOKEN = /^[A-Za-z0-9_-]{16,128}$/;
 const MAX_BODY_BYTES = 8192;
 
 class RequestError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -18,7 +19,7 @@ const badRequest = (message) => new RequestError(400, message);
 const forbidden = (message = "呢條連結無權開啟呢個畫面或改分。") =>
   new RequestError(403, message);
 const eventClosed = () =>
-  forbidden("正式比賽入分未開啟。請向負責老師確認。");
+  new RequestError(403, "正式比賽未開放。老師開啟後，畫面會自動更新。", "event_closed");
 const staleResult = () =>
   new RequestError(409, "本站成績或限時已更新。請關閉視窗，再開返最新紀錄。");
 const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -183,16 +184,24 @@ async function saveMark(db, event, mode, role, body) {
 
   const config = await configFor(db, event, mode);
   requireEnabled(mode, role, config);
-  const previous = await db.prepare(
+  const previousMark = db.prepare(
     "SELECT result, version FROM marks WHERE mode = ? AND team = ? AND station = ?",
-  ).bind(mode, team, station).first();
-  if (version !== (previous?.version ?? 0)) throw staleResult();
+  ).bind(mode, team, station);
+  const previous = await previousMark.first();
+  const previousVersion = previous?.version ?? 0;
+  if (version !== previousVersion && version + 1 !== previousVersion) throw staleResult();
 
   let payload = null;
   if (body.result !== null) {
     const limit = JSON.parse(config.limits)[station];
     if (limit === null) throw badRequest("先填好本站正式限時，再入分。");
     payload = JSON.stringify(validation(() => validateResult(station, body.result, limit)));
+  }
+  // A judge can retry the identical request if the first reply was lost after commit.
+  const wasSaved = (mark) => mark?.version === version + 1 && mark.result === payload;
+  if (version !== previousVersion) {
+    if (wasSaved(previous)) return;
+    throw staleResult();
   }
   if (payload === (previous?.result ?? null)) return;
 
@@ -215,6 +224,7 @@ async function saveMark(db, event, mode, role, body) {
   if (result.meta.changes === 0) {
     const current = await configFor(db, event, mode);
     requireEnabled(mode, role, current);
+    if (wasSaved(await previousMark.first())) return;
     throw staleResult();
   }
 }
@@ -336,7 +346,7 @@ async function route(request, env) {
         return await state(db, event, mode, role);
       } catch (error) {
         // A teacher can close entry immediately after a judge's write commits.
-        if (mode === "event" && STATIONS.includes(role) && error instanceof RequestError && error.status === 403) {
+        if (mode === "event" && STATIONS.includes(role) && error instanceof RequestError && error.code === "event_closed") {
           return { saved: true, eventClosed: true };
         }
         throw error;
@@ -365,7 +375,8 @@ export default {
     } catch (error) {
       const status = error instanceof RequestError ? error.status : 503;
       const message = error instanceof RequestError ? error.message : "網上資料暫時未能讀取或儲存，請稍後再試。";
-      return Response.json({ error: message }, { status, headers });
+      const code = error instanceof RequestError ? error.code : undefined;
+      return Response.json({ error: message, code }, { status, headers });
     }
   },
 };

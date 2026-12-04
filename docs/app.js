@@ -11,6 +11,7 @@ const admin = role === "admin";
 const mode = parameters.get("mode") === "demo" ? "demo" : "event";
 const accessKey = new URLSearchParams(window.location.hash.slice(1)).get("key") || "";
 const backend = String(window.SCORE_API_BASE || "").replace(/\/+$/, "");
+const requestTimeoutMs = 10000;
 const names = { A: "A 站穿越圈", B: "B 站氣流", C: "C 站火星補給", overall: "全場積分" };
 const rules = {
   A: { max: 30, step: 10, description: "兩圈同終點降落都有效先記完成，共 30 分。未完成最多 20 分。" },
@@ -29,6 +30,9 @@ let refreshing = false;
 let busy = false;
 let mutationEpoch = 0;
 let limitsDirty = false;
+let eventPaused = false;
+let previousDrawOptions;
+let previousDrawTeam;
 
 const byId = (id) => document.getElementById(id);
 const judgeRules = JSON.parse(byId("judge-rule-content").textContent);
@@ -58,18 +62,32 @@ async function api(resource, body) {
   if (!backend) throw new Error("計分服務網址未設定。");
   const query = new URLSearchParams({ mode, role });
   const headers = new Headers({ Authorization: `Bearer ${accessKey}` });
-  const options = { cache: "no-store", headers };
+  const controller = new AbortController();
+  const options = { cache: "no-store", headers, signal: controller.signal };
   if (body !== undefined) {
     Object.assign(options, { method: "POST", body: JSON.stringify(body) });
     headers.set("Content-Type", "application/json");
   }
-  const response = await fetch(`${backend}/api/${resource}?${query}`, options);
-  const result = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message = result?.error || "暫時未能讀取計分。";
-    throw Object.assign(new Error(message), { status: response.status });
+  const timeout = window.setTimeout(() => controller.abort(), requestTimeoutMs);
+  try {
+    const response = await fetch(`${backend}/api/${resource}?${query}`, options);
+    const result = await response.json().catch(error => {
+      if (controller.signal.aborted) throw error;
+      return null;
+    });
+    if (!response.ok) {
+      const message = result?.error || "暫時未能讀取計分。";
+      throw Object.assign(new Error(message), { status: response.status, code: result?.code });
+    }
+    if (!result) throw new Error("暫時未能讀取計分。");
+    return result;
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error("連線逾時。請檢查網絡再試。");
+    if (error instanceof TypeError) throw new Error("連接唔到計分台。請檢查網絡再試。");
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
   }
-  return result;
 }
 
 function flash(message, kind = "success", target = byId("feedback")) {
@@ -85,7 +103,14 @@ function setupLogin() {
   login.addEventListener("submit", event => {
     event.preventDefault();
     const key = login.elements.key.value.trim();
-    if (key) location.assign(accessLink(login.elements.role.value, login.elements.mode.value, key));
+    if (!key) return;
+    const url = new URL(accessLink(login.elements.role.value, login.elements.mode.value, key));
+    if (url.pathname === location.pathname && url.search === location.search) {
+      history.replaceState(null, "", url);
+      location.reload();
+    } else {
+      location.assign(url);
+    }
   });
 }
 
@@ -161,7 +186,10 @@ function preparePage() {
 }
 
 let accessConfig;
+let loadingAccess = false;
 async function loadAccess(enabled) {
+  if (loadingAccess) return;
+  loadingAccess = true;
   const toggle = byId("event-toggle");
   toggle.disabled = true;
   try {
@@ -178,6 +206,7 @@ async function loadAccess(enabled) {
   } catch (error) {
     flash(error.message, "error", byId("event-state"));
   } finally {
+    loadingAccess = false;
     toggle.disabled = !accessConfig;
   }
 }
@@ -337,9 +366,16 @@ function renderSettings() {
   const select = byId("draw-form").elements.team;
   const markup = '<option value="">選擇隊伍</option>' + eligible.map(team =>
     `<option value="${html(team.id)}">${html(team.id)} · ${html(team.school)} 第 ${team.number} 隊</option>`).join("");
-  if (select.innerHTML !== markup) {
+  const optionsChanged = markup !== previousDrawOptions;
+  const winnerChanged = data.drawTeam !== previousDrawTeam;
+  const selection = winnerChanged ? data.drawTeam : select.value;
+  if (optionsChanged) {
     select.innerHTML = markup;
-    select.value = data.drawTeam || "";
+    previousDrawOptions = markup;
+  }
+  if (optionsChanged || winnerChanged) {
+    select.value = eligible.some(team => team.id === selection) ? selection : "";
+    previousDrawTeam = data.drawTeam;
   }
 }
 
@@ -446,7 +482,8 @@ function refreshResultPreview() {
   byId("preview-score").textContent = mark?.score ?? "—";
   byId("preview-status").textContent = mark?.status ?? "待輸入";
   byId("preview-status").dataset.status = mark?.status ?? "待輸入";
-  byId("save-result").disabled = resultSaving || (flying && !mark);
+  byId("save-result").disabled = resultSaving || eventPaused || (flying && !mark);
+  byId("clear-result").disabled = resultSaving || eventPaused;
 }
 
 async function perform(path, body, success, target = byId("feedback"), keepNotice = true) {
@@ -456,6 +493,7 @@ async function perform(path, body, success, target = byId("feedback"), keepNotic
   try {
     const next = await api(path, body);
     if (next.saved && next.eventClosed) {
+      showEventPaused("正式比賽未開放。老師開啟後，畫面會自動更新。");
       if (keepNotice) flash(success + "正式比賽已關閉。");
       return true;
     }
@@ -465,7 +503,8 @@ async function perform(path, body, success, target = byId("feedback"), keepNotic
     if (keepNotice) flash(success);
     return true;
   } catch (error) {
-    flash(error.message || "暫時未能儲存。", "error", target);
+    if (error.code === "event_closed") showEventPaused(error.message);
+    else flash(error.message || "暫時未能儲存。", "error", target);
     return false;
   } finally {
     busy = false;
@@ -494,18 +533,16 @@ closeButton.addEventListener("click", closeResult);
 dialog.addEventListener("cancel", event => { if (resultSaving) event.preventDefault(); });
 
 async function commitResult(result, message) {
-  if (resultSaving) return;
+  if (resultSaving || eventPaused) return;
   const { team, station, version } = activeResult;
   resultSaving = true;
   closeButton.disabled = true;
-  byId("clear-result").disabled = true;
   refreshResultPreview();
   try {
     if (await perform("result", { team, station, version, result }, message, byId("result-error"))) closeResult();
   } finally {
     resultSaving = false;
     closeButton.disabled = false;
-    byId("clear-result").disabled = false;
     refreshResultPreview();
   }
 }
@@ -539,8 +576,8 @@ byId("draw-form").addEventListener("submit", async event => {
 });
 
 let refreshTimer;
-function setAccessVisible(enabled) {
-  byId("access-gate").hidden = enabled;
+function setAccessVisible(enabled, showLogin = true) {
+  byId("access-gate").hidden = enabled || !showLogin;
   byId("mode-chip").hidden = !enabled;
   byId("other-mode").hidden = !enabled || !admin;
   byId("intro-actions").hidden = !enabled;
@@ -551,14 +588,27 @@ function setAccessVisible(enabled) {
   if (!enabled) byId("judge-rules").hidden = true;
 }
 
+function showEventPaused(message) {
+  eventPaused = true;
+  setAccessVisible(false, false);
+  flash(message, "warning", byId("network-notice"));
+  if (dialog.open) {
+    flash("正式入分已暫停。已輸入嘅分數同秒數會保留。", "warning", byId("result-error"));
+    refreshResultPreview();
+  }
+}
+
 async function refresh() {
   if (document.hidden || refreshing || busy) return;
   refreshing = true;
   const epoch = mutationEpoch;
   try {
     const next = await api("state");
+    if (busy || epoch !== mutationEpoch) return;
+    const wasPaused = eventPaused;
+    eventPaused = false;
     const fingerprint = JSON.stringify(next);
-    if (!busy && epoch === mutationEpoch && fingerprint !== previous) {
+    if (fingerprint !== previous || wasPaused) {
       const first = !data;
       previous = fingerprint;
       data = next;
@@ -567,7 +617,17 @@ async function refresh() {
     }
     byId("network-notice").hidden = true;
     setAccessVisible(true);
+    if (wasPaused && dialog.open) {
+      const error = byId("result-error");
+      if (error.dataset.kind === "warning") flash("", "error", error);
+      refreshResultPreview();
+    }
   } catch (error) {
+    if (busy || epoch !== mutationEpoch) return;
+    if (error.code === "event_closed") {
+      showEventPaused(error.message);
+      return;
+    }
     const expired = error.status === 401 || error.status === 403;
     if (expired) {
       window.clearInterval(refreshTimer);
