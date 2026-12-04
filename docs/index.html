@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>正覺無人機挑戰賽 · 計分台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./config.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="site-head">
+    <div class="shell head-inner">
+      <a class="brand" id="brand-link">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M9 9l5 5m4 4 5 5M23 9l-5 5m-4 4-5 5"/>
+            <circle cx="9" cy="9" r="4"/><circle cx="23" cy="9" r="4"/>
+            <circle cx="9" cy="23" r="4"/><circle cx="23" cy="23" r="4"/>
+            <path d="M13.5 13.5h5v5h-5z"/>
+          </svg>
+        </span>
+        <span class="brand-text"><strong>正覺無人機挑戰賽</strong><small>2026 年 12 月 5 日</small></span>
+      </a>
+      <div class="head-actions">
+        <span id="mode-chip" class="mode-chip" hidden></span>
+        <a id="other-mode" class="button secondary" hidden></a>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="page-intro">
+      <div>
+        <h1 id="page-heading">計分台</h1>
+        <p id="page-description">請開啟老師派發嘅專用網址，或者輸入連線碼。</p>
+      </div>
+      <div class="intro-actions" id="intro-actions"></div>
+    </section>
+
+    <p class="notice" id="network-notice" role="status" hidden></p>
+    <p class="feedback" id="feedback" role="status" aria-live="polite" hidden></p>
+
+    <section class="panel access-gate" id="access-gate" aria-labelledby="access-title">
+      <div class="panel-heading">
+        <div><h2 id="access-title">開啟計分畫面</h2></div>
+      </div>
+      <form id="login-form" class="access-form">
+        <div class="access-choices">
+          <label class="field"><span>畫面</span>
+            <select name="role">
+              <option value="A">A 站穿越圈</option><option value="B">B 站氣流</option><option value="C">C 站火星補給</option>
+              <option value="TV">電視成績顯示</option><option value="admin">老師總控</option>
+            </select>
+          </label>
+          <label class="field"><span>資料</span>
+            <select name="mode"><option value="event">正式比賽</option><option value="demo">示範資料</option></select>
+          </label>
+        </div>
+        <label class="field"><span>連線碼</span>
+          <input name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        </label>
+        <button class="button primary" type="submit">開啟畫面</button>
+      </form>
+    </section>
+    <details class="panel device-panel" id="access-tools" hidden>
+      <summary>派發三站及電視網址</summary>
+      <p class="notice" id="event-state" role="status" hidden></p>
+      <button type="button" class="button primary" id="event-toggle" disabled>開啟正式比賽連線</button>
+      <p class="feedback" id="link-feedback" role="status" hidden></p>
+      <div class="device-groups">
+        <section aria-labelledby="demo-links-title">
+          <h3 id="demo-links-title">示範網址</h3><ul class="device-links" id="demo-links"></ul>
+        </section>
+        <section aria-labelledby="event-links-title" id="event-links-section" hidden>
+          <h3 id="event-links-title">正式比賽網址</h3><ul class="device-links" id="event-links"></ul>
+        </section>
+      </div>
+    </details>
+    <section class="summary-strip" aria-label="收分進度" id="progress" hidden></section>
+    <details class="panel judge-rules" id="judge-rules" hidden>
+      <summary><strong>睇本站規則</strong><span id="judge-rule-limit"></span></summary>
+      <div id="judge-rule-body" class="judge-rule-body"></div>
+    </details>
+    <section class="panel entry-panel display-panel" aria-labelledby="panel-title" hidden>
+      <div class="panel-heading">
+        <div>
+          <h2 id="panel-title">出賽成績</h2>
+          <p id="panel-hint"></p>
+        </div>
+        <span id="panel-badge" class="status-chip"></span>
+      </div>
+      <div class="toolbar">
+        <div class="tab-list" id="score-tabs" role="group" aria-label="選擇比賽站或全場成績">
+          <button class="tab" type="button" data-station="A">A 穿越圈</button>
+          <button class="tab" type="button" data-station="B">B 氣流</button>
+          <button class="tab" type="button" data-station="C">C 火星補給</button>
+          <button class="tab" type="button" data-station="overall">全場</button>
+        </div>
+        <span class="muted" id="toolbar-hint"></span>
+      </div>
+      <div class="table-wrap" id="results-table"></div>
+      <footer class="footnote" id="table-note"></footer>
+    </section>
+
+    <div class="lower-grid" id="entry-only" hidden>
+      <section class="panel setup-panel" aria-labelledby="setup-title">
+        <div class="panel-heading">
+          <div><h2 id="setup-title">每站限時</h2><p id="setup-hint"></p></div>
+        </div>
+        <form id="limits-form" class="setup-form">
+          <label class="field">A 站（秒）<input name="A" type="number" min="0.1" max="90" step="0.1" placeholder="待確認"></label>
+          <label class="field">B 站（秒）<input name="B" type="number" value="60" readonly></label>
+          <label class="field">C 站（秒）<input name="C" type="number" min="0.1" max="90" step="0.1" placeholder="待確認"></label>
+          <button class="button secondary" type="submit">儲存限時</button>
+        </form>
+      </section>
+      <section class="panel setup-panel" aria-labelledby="draw-title" id="draw-panel" hidden>
+        <div class="panel-heading"><div><h2 id="draw-title">總冠軍抽籤紀錄</h2><p>陳老師抽籤後，記低中籤隊號。</p></div></div>
+        <form class="setup-form" id="draw-form">
+          <label class="field">中籤隊伍<select name="team" required></select></label>
+          <button class="button secondary" type="submit">儲存抽籤結果</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="result-dialog" aria-labelledby="result-title">
+    <form id="result-form" class="dialog-form">
+      <div class="panel-heading">
+        <div><h2 id="result-title" tabindex="-1">輸入成績</h2><p id="result-team"></p></div>
+        <button type="button" class="button quiet" data-close>關閉</button>
+      </div>
+      <label class="field"><span>出賽情況</span>
+        <select name="entryKind">
+          <option value="flight">已出賽</option><option>缺席</option><option>違規</option><option>待重賽</option>
+        </select>
+      </label>
+      <div class="station-entry" id="station-entry"></div>
+      <div id="legacy-entry" hidden>
+        <p class="muted">呢筆成績沿用原始分。可以直接修改，或者按分項重新輸入。</p>
+        <div class="legacy-fields">
+          <label class="field"><span>完成狀態</span>
+            <select name="status"><option>完成</option><option>未完成</option></select>
+          </label>
+          <label class="field"><span>原始分</span><input name="score" type="number" inputmode="numeric" min="0"></label>
+        </div>
+        <button type="button" class="button secondary" id="use-details">按分項重新輸入</button>
+      </div>
+      <div class="score-footer" id="flight-footer">
+        <label class="field" id="seconds-field"><span>實測秒數</span>
+          <input name="seconds" type="number" inputmode="decimal" min="0" step="any" required>
+        </label>
+        <div class="score-preview" aria-live="polite">
+          <span>原始分</span>
+          <strong id="preview-score">—</strong>
+          <span id="preview-status" class="status-chip"></span>
+        </div>
+      </div>
+      <p class="muted" id="station-rule"></p>
+      <p class="feedback" id="result-error" data-kind="error" role="alert" hidden></p>
+      <div class="form-actions">
+        <button class="button danger" type="button" id="clear-result">清除本站紀錄</button>
+        <button class="button primary" id="save-result" type="submit">儲存成績</button>
+      </div>
+    </form>
+  </dialog>
+<script type="application/json" id="judge-rule-content">
+{
+  "shared": [
+    [
+      "開錶",
+      "每輪在本站練習 3 分鐘，再用 1 分鐘停槳及復位。清場及秒錶歸零後，裁判叫「某隊，準備，開始」，說到「開始」時按錶，未起飛也計時。"
+    ],
+    [
+      "停錶",
+      "按本站規則停錶。限時一到，發出「時間到，停飛」的口令並停錶，引導安全降落。記「未完成」，保留已確認的分數。"
+    ],
+    [
+      "交分",
+      "以秒錶原讀數判斷超時。App 輸入原始分、完成狀態及實測秒數，0 分也要填。無法輸入時先用紙記錄，秒數記至 0.1 秒，交陳老師覆核補錄。缺席、違規和待重賽只選狀態，原因記在紙上。危險違規記「違規」。爭議及重賽交陳老師。"
+    ]
+  ],
+  "stations": {
+    "A": {
+      "title": "穿越圈",
+      "max": 30,
+      "demoLimit": 90,
+      "steps": [
+        [
+          "穿圈",
+          "由起飛墊 H 起飛，依次穿過 G1 和 G2。全機連護罩穿過且未碰到圈或支架，每個有效圈得 10 分。"
+        ],
+        [
+          "完成",
+          "兩圈均有效後，在終點墊 F 降落。全機連護罩在界內且不壓線，停槳穩定 2 秒得 10 分，記「完成」。"
+        ],
+        [
+          "即停",
+          "機身、護罩或槳葉碰到圈、支架或圍網（包括輕觸），或失控撞地，須立即停飛及停錶。記「未完成」，保留碰撞前的有效分數。"
+        ]
+      ],
+      "trialNote": "12 月 4 日試飛時確認終點墊 F 的位置。",
+      "officialLimit": 90,
+      "highlight": "H 起飛 → G1（10 分）→ G2（10 分）→ F 降落（10 分）"
+    },
+    "B": {
+      "title": "氣流挑戰",
+      "max": 9,
+      "officialLimit": 60,
+      "steps": [
+        [
+          "吹箱",
+          "五個普通箱各 1 分，兩張枱中間的指定箱 2 分。整個箱離開兩張枱並跌落下方才計分，每箱只計一次。每輪復位時反轉放中間箱，開賽前由裁判核對。"
+        ],
+        [
+          "逐箱判",
+          "箱子落在另一張枱或卡在枱邊，均未算離開兩張枱。"
+        ],
+        [
+          "續飛",
+          "中途安全降落後，獲裁判放行可再次起飛。計時繼續，已得分數保留。"
+        ],
+        [
+          "完成",
+          "限時內最後返回 H，全機連護罩在橙圈內降落且不壓線。停槳穩定 2 秒，加 2 分一次，停錶並記「完成」。吹落 0 個箱也可得返回分。"
+        ],
+        [
+          "即停",
+          "無人機碰到箱或圍網，須立即停飛及停錶。直接撞落的箱不計分。記「未完成」，保留碰撞前的有效分數。"
+        ]
+      ],
+      "highlight": "普通箱 1 分　｜　中間箱 2 分（反轉放）　｜　有效返回 H 加 2 分"
+    },
+    "C": {
+      "title": "火星補給",
+      "max": 30,
+      "demoLimit": 60,
+      "steps": [
+        [
+          "路線",
+          "由 S 起飛，依次在 L1、L2 和 H 降落。H 是最後一個計分點。"
+        ],
+        [
+          "落地計分",
+          "每點落地停槳後立即判分，以全機連護罩是否碰到圈線為準。"
+        ],
+        [
+          "續飛",
+          "在 L1 或 L2 安全降落但得 0 分，獲裁判放行可飛往下一點。計時繼續，已得分數保留。"
+        ],
+        [
+          "完成",
+          "H 判分後停錶。L1、L2、H 均得分才記「完成」。任何一點得 0 分就記「未完成」，保留已得分數。"
+        ],
+        [
+          "即停",
+          "無人機碰到支架或圍網，或失控撞地（例如翻側），須立即停飛及停錶。記「未完成」，保留碰撞前的有效分數。"
+        ]
+      ],
+      "officialLimit": 60,
+      "highlight": "碰淺色內圈且未碰紅色外圈 10 分｜碰紅色外圈 5 分｜兩圈均未碰到 0 分"
+    }
+  }
+}
+</script>
+</body>
+</html>

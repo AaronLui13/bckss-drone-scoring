@@ -1,0 +1,15 @@
+{
+  "name": "bckss-drone-scoring",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "CORS_ORIGIN": "https://aaronlui13.github.io" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bckss-drone-scoring",
+      "database_id": "2dc1e4db-df8f-4e96-8103-39049c8caf7b"
+    }
+  ]
+}
