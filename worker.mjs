@@ -330,8 +330,19 @@ async function route(request, env) {
   } else {
     if (role !== "admin" && (!STATIONS.includes(role) || path !== "/api/result")) throw forbidden();
     const body = await bodyFrom(request);
-    if (path === "/api/result") await saveMark(db, event, mode, role, body);
-    else if (path === "/api/limits") await saveLimits(db, event, mode, body);
+    if (path === "/api/result") {
+      await saveMark(db, event, mode, role, body);
+      try {
+        return await state(db, event, mode, role);
+      } catch (error) {
+        // A teacher can close entry immediately after a judge's write commits.
+        if (mode === "event" && STATIONS.includes(role) && error instanceof RequestError && error.status === 403) {
+          return { saved: true, eventClosed: true };
+        }
+        throw error;
+      }
+    }
+    if (path === "/api/limits") await saveLimits(db, event, mode, body);
     else if (path === "/api/draw") await saveDraw(db, event, mode, body);
     else if (path === "/api/demo" && mode === "demo") await loadDemo(db, event);
     else if (path === "/api/access") return access(db, event, keys, body);

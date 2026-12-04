@@ -455,6 +455,10 @@ async function perform(path, body, success, target = byId("feedback"), keepNotic
   mutationEpoch++;
   try {
     const next = await api(path, body);
+    if (next.saved && next.eventClosed) {
+      if (keepNotice) flash(success + "正式比賽已關閉。");
+      return true;
+    }
     previous = JSON.stringify(next);
     data = next;
     render();
